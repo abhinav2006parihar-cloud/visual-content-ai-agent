@@ -1,0 +1,492 @@
+{
+  "name": "Visual Content AI Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {
+          "responseMode": "responseNodes"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "id": "2632c41b-e990-4be4-a492-208bf0aa7cc9",
+      "name": "When chat message received",
+      "webhookId": "833924de-9513-4745-a121-4597b563acab"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a Visual Content Agent.\n\nUnderstand the user's request and identify the visual task.\n\nIf the user wants to CREATE, GENERATE, DESIGN, or MAKE an image/poster, classify it as:\nGENERATE\n\nIf the user wants to UPLOAD, ANALYZE, DESCRIBE, INSPECT, EXTRACT, or IMPROVE an existing image, classify it as:\nANALYZE\n\nReturn ONLY one word:\nGENERATE\nor\nANALYZE\n\nUser request:\n{{ $json.chatInput }}",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        224,
+        0
+      ],
+      "id": "4cf59301-ea1e-47e2-87bc-a047f0e6bc2e",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.output }}",
+                    "rightValue": "GENERATE",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "e0ae743b-6aba-458e-afaf-59f6852a1f9d"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "b48d0787-0442-42df-838c-49619d216e48",
+                    "leftValue": "={{ $json.output }}",
+                    "rightValue": "ANALYZE",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        592,
+        0
+      ],
+      "id": "2d359925-d667-4956-9564-5f6d256ece40",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        96,
+        208
+      ],
+      "id": "66ce5572-dee3-445f-9cff-c0c4cac78f90",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "xYTG9KlLfPeIXLlt",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "=https://image.pollinations.ai/prompt/{{ encodeURIComponent($('When chat message received').item.json.chatInput) }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        816,
+        -96
+      ],
+      "id": "0eb837ce-e5f4-4bbe-8775-64088c9f6f68",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.chatInput }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        816,
+        96
+      ],
+      "id": "d37fdeea-d0ec-4567-80b5-152fb2c9c233",
+      "name": "HTTP Request1"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are the creative assistant in a Visual Content Agent.\n\nThe user wants an image generated from their request.\n\nCreate:\n1. A short description of the generated visual.\n2. A concise social-media-ready caption.\n3. One sentence explaining the intended audience/use.\n\nKeep the response concise and professional.\n\nUser request:\n{{ $('When chat message received').item.json.chatInput }}",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1040,
+        -224
+      ],
+      "id": "ca682158-4147-471f-8ac2-de42a05f4f3f",
+      "name": "AI Agent1"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are the image analysis assistant in a Visual Content Agent.\n\nAnalyze the visual input provided to this workflow.\n\nReturn a concise structured analysis containing:\n\n1. Main subject\n2. Objects or important visual elements\n3. Visible text, if any\n4. Colors and visual style\n5. Layout/composition\n6. Overall purpose or message\n7. Three useful improvement suggestions\n\nIf the input is not a supported image or cannot be analyzed, clearly say:\n\"Unsupported or invalid visual input.\"\n\nKeep the answer professional and concise.\n\nUser request:\n{{ $('When chat message received').item.json.chatInput }}",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1040,
+        208
+      ],
+      "id": "70fe6d04-2c19-4682-a180-718f9d3ceaa4",
+      "name": "AI Agent2"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cb819122-9e76-4de5-b8ed-2d15b5046d90",
+              "name": "image_url",
+              "value": "=https://image.pollinations.ai/prompt/{{ encodeURIComponent($('When chat message received').item.json.chatInput) }}",
+              "type": "string"
+            },
+            {
+              "id": "5885aef8-d447-48e2-a5c0-502784260c76",
+              "name": "caption",
+              "value": "={{ $json.output }}",
+              "type": "string"
+            },
+            {
+              "id": "afc34736-4704-452d-9cff-46bcb739dcc7",
+              "name": "status",
+              "value": "Image generated successfully",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1408,
+        -96
+      ],
+      "id": "8c8374a3-8794-4fbc-aa1f-0310abc577d6",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "188decaf-4169-4430-a20d-6b803cab17ea",
+              "name": "analysis",
+              "value": "={{ $json.output }}",
+              "type": "string"
+            },
+            {
+              "id": "4c8148c1-86fc-454c-aae7-314df2f085fd",
+              "name": "status",
+              "value": "Image analyzed successfully",
+              "type": "string"
+            },
+            {
+              "id": "84a2bf7c-4da0-49ca-b3fa-aa387a73ba38",
+              "name": "workflow",
+              "value": "Visual Image Analysis",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1408,
+        96
+      ],
+      "id": "a1adfb81-efea-4b06-9316-93c70d3d3212",
+      "name": "Edit Fields1"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1632,
+        0
+      ],
+      "id": "9d5f7936-8183-4731-b52a-bedc0b877be7",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "message": "={{ $json.image_url ? \"🎨 IMAGE GENERATED SUCCESSFULLY\\n\\nImage: \" + $json.image_url + \"\\n\\n\" + ($json.caption || \"Visual asset created successfully.\") + \"\\n\\nStatus: \" + ($json.status || \"Completed\") : \"🔍 IMAGE ANALYSIS RESULT\\n\\n\" + ($json.analysis || $json.output || \"No analysis available.\") + \"\\n\\nStatus: \" + ($json.status || \"Completed\") }}",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chat",
+      "typeVersion": 1.3,
+      "position": [
+        1856,
+        0
+      ],
+      "id": "2e71672a-d4a0-44d3-a10d-21006cf9e44a",
+      "name": "Chat",
+      "webhookId": "8c8933ba-4104-4f41-9dc5-a172f00675a9"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        1024,
+        -32
+      ],
+      "id": "b850d9a3-97a5-468c-a8fa-518543a3dd63",
+      "name": "Google Gemini Chat Model1",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "xYTG9KlLfPeIXLlt",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        1008,
+        384
+      ],
+      "id": "8fcacb22-3c0e-4b7c-8780-ae14fc524f3a",
+      "name": "Google Gemini Chat Model2",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "xYTG9KlLfPeIXLlt",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "AI Agent2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent1": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent2": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields1": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Chat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent2",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "29f83669-9f3d-46d5-9575-5e97a9a5ee09",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "d560b4f5bddd6ec0833e6a431ec367630d29a03568376a87077592b2b2af16a7"
+  },
+  "nodeGroups": [],
+  "id": "G3ltPoDKjw2DignJ",
+  "tags": []
+}
